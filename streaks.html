@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0e0e12">
+<title>Streaks</title>
+<style>
+  :root{
+    --bg:#0e0e12;
+    --card:#1a1a22;
+    --card2:#262631;
+    --text:#f2f2f5;
+    --muted:#8a8a95;
+    --grid:#2a2a34;
+    --green:#34c759;
+    --green-dim:#1f7a38;
+    --accent:#5e9eff;
+    --danger:#ff5b5b;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}
+  header{
+    position:sticky;top:0;z-index:10;
+    background:linear-gradient(180deg,var(--bg) 72%,transparent);
+    padding:18px 18px 10px;
+  }
+  header h1{font-size:28px;font-weight:800;letter-spacing:-0.5px;margin:0;}
+  .date{font-size:13px;color:var(--muted);margin-top:2px;}
+  #list{padding:4px 14px 130px;display:flex;flex-direction:column;gap:16px;}
+
+  .card{background:var(--card);border-radius:22px;padding:16px 16px 12px;
+    box-shadow:0 2px 12px rgba(0,0,0,.28);}
+  .card-top{display:flex;align-items:center;gap:11px;}
+  .icon{font-size:26px;line-height:1;width:34px;text-align:center;flex:0 0 auto;}
+  .name{font-size:20px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .streak{display:flex;align-items:center;gap:4px;font-weight:800;font-size:16px;color:var(--green);white-space:nowrap;}
+  .streak.zero{color:var(--muted);}
+  .streak .flame{font-size:17px;}
+  .edit{background:transparent;border:none;color:var(--muted);font-size:19px;padding:4px 2px 4px 8px;cursor:pointer;flex:0 0 auto;}
+
+  /* calendar */
+  .cal-head{display:flex;align-items:center;justify-content:space-between;margin:14px 2px 8px;}
+  .cal-title{font-size:14px;font-weight:700;color:var(--text);}
+  .nav{background:var(--card2);border:none;color:var(--text);width:30px;height:30px;border-radius:9px;
+    font-size:15px;cursor:pointer;line-height:1;}
+  .nav:active{transform:scale(.9);}
+  .nav:disabled{opacity:.3;}
+  .dow{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-bottom:5px;}
+  .dow span{text-align:center;font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.5px;}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;}
+  .cell{aspect-ratio:1/1;border-radius:10px;background:var(--grid);
+    display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:600;color:var(--muted);
+    transition:transform .07s ease, background .15s ease;position:relative;}
+  .cell.empty{background:transparent;}
+  .cell.tappable{cursor:pointer;}
+  .cell.tappable:active{transform:scale(.86);}
+  .cell.done{background:var(--green);color:#06210f;}
+  .cell.today{box-shadow:inset 0 0 0 2px var(--accent);color:var(--accent);}
+  .cell.today.done{color:#06210f;box-shadow:inset 0 0 0 2px #06210f;}
+  .cell.future{opacity:.35;}
+
+  #add{position:fixed;right:20px;bottom:calc(24px + env(safe-area-inset-bottom));
+    width:60px;height:60px;border-radius:50%;border:none;background:var(--accent);
+    color:#fff;font-size:34px;font-weight:300;line-height:56px;
+    box-shadow:0 6px 20px rgba(94,158,255,.45);cursor:pointer;z-index:20;}
+  #add:active{transform:scale(.92);}
+
+  .empty-state{color:var(--muted);text-align:center;margin-top:80px;padding:0 30px;line-height:1.5;font-size:15px;}
+
+  /* sheet / modal */
+  .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:30;display:none;
+    align-items:flex-end;justify-content:center;}
+  .backdrop.show{display:flex;}
+  .sheet{background:var(--card);width:100%;max-width:520px;border-radius:24px 24px 0 0;
+    padding:20px 20px calc(24px + env(safe-area-inset-bottom));
+    box-shadow:0 -8px 30px rgba(0,0,0,.4);animation:up .2s ease;}
+  @keyframes up{from{transform:translateY(40px);opacity:.6;}to{transform:none;opacity:1;}}
+  .sheet h2{margin:0 0 14px;font-size:19px;font-weight:800;}
+  .field{display:flex;align-items:center;gap:10px;background:var(--card2);border-radius:14px;padding:10px 12px;margin-bottom:16px;}
+  .field .pick-preview{font-size:24px;}
+  .field input{flex:1;border:none;background:transparent;color:var(--text);font-size:17px;outline:none;min-width:0;}
+  .lbl{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.6px;margin:0 2px 8px;}
+  .icons{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;max-height:190px;overflow-y:auto;margin-bottom:18px;
+    -webkit-overflow-scrolling:touch;}
+  .ico{aspect-ratio:1/1;border-radius:12px;background:var(--card2);border:2px solid transparent;
+    font-size:24px;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .ico.sel{border-color:var(--accent);background:#2c3a52;}
+  .ico:active{transform:scale(.9);}
+  .sheet-actions{display:flex;gap:10px;}
+  .btn{flex:1;padding:14px;border-radius:14px;border:none;font-size:16px;font-weight:700;cursor:pointer;}
+  .btn.primary{background:var(--accent);color:#fff;}
+  .btn.ghost{background:var(--card2);color:var(--text);}
+  .btn.danger{background:transparent;color:var(--danger);flex:0 0 auto;padding:14px 16px;}
+  .btn:active{transform:scale(.97);}
+</style>
+</head>
+<body>
+<header>
+  <h1>Streaks</h1>
+  <div class="date" id="today-label"></div>
+</header>
+<div id="list"></div>
+<button id="add" aria-label="Add tracker">+</button>
+
+<!-- add/edit sheet -->
+<div class="backdrop" id="backdrop">
+  <div class="sheet" id="sheet">
+    <h2 id="sheet-title">New tracker</h2>
+    <div class="field">
+      <span class="pick-preview" id="preview">✅</span>
+      <input id="name-input" type="text" placeholder="Name (e.g. Guitar practice)" maxlength="40">
+    </div>
+    <div class="lbl">Choose an icon</div>
+    <div class="icons" id="icon-grid"></div>
+    <div class="sheet-actions">
+      <button class="btn danger" id="delete-btn" style="display:none;">Delete</button>
+      <button class="btn ghost" id="cancel-btn">Cancel</button>
+      <button class="btn primary" id="save-btn">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var KEY = "streaks.habits.v2";
+
+  var ICONS = ["✅","🎸","🏋️","🎵","📚","🏃","🧘","💧","🥗","😴","🎨","✍️",
+    "🧠","💊","🦷","🚭","💰","🌱","☀️","🌙","🐶","🎹","🎧","📷","⚽","🏊",
+    "🚴","🧹","💻","📝","🙏","❤️","🔥","⭐","☕","🍎"];
+
+  // ---- date helpers (local, midnight) ----
+  function ymd(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+  function today(){return ymd(new Date());}
+  function addDays(s,n){var p=s.split("-");var d=new Date(+p[0],+p[1]-1,+p[2]);d.setDate(d.getDate()+n);return ymd(d);}
+  var DOW = ["S","M","T","W","T","F","S"];
+  var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+  // ---- storage ----
+  var habits = [];
+  function load(){
+    try{ habits = JSON.parse(localStorage.getItem(KEY)) || []; }catch(e){ habits = []; }
+    habits.forEach(function(h){
+      if(!h.done) h.done = {};
+      if(!h.icon) h.icon = "✅";
+      if(!h.id) h.id = String(Date.now()+Math.random());
+    });
+  }
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(habits)); }catch(e){} }
+
+  // ---- streak: consecutive done days ending today (alive from yesterday if today blank) ----
+  function streakCount(h){
+    var t = today(), start;
+    if(h.done[t]) start = t;
+    else if(h.done[addDays(t,-1)]) start = addDays(t,-1);
+    else return 0;
+    var n=0, cur=start;
+    while(h.done[cur]){ n++; cur = addDays(cur,-1); }
+    return n;
+  }
+
+  // track which month each card is viewing: map id -> {y,m}  (m 0-based)
+  var viewing = {};
+
+  var listEl = document.getElementById("list");
+
+  function render(){
+    document.getElementById("today-label").textContent =
+      new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});
+    listEl.innerHTML = "";
+
+    if(habits.length === 0){
+      var e = document.createElement("div");
+      e.className = "empty-state";
+      e.innerHTML = "No trackers yet.<br>Tap the + button to add one.";
+      listEl.appendChild(e);
+      return;
+    }
+
+    var now = new Date();
+    var curY = now.getFullYear(), curM = now.getMonth();
+    var t = today();
+
+    habits.forEach(function(h){
+      if(!viewing[h.id]) viewing[h.id] = {y:curY, m:curM};
+      var vw = viewing[h.id];
+
+      var card = document.createElement("div");
+      card.className = "card";
+
+      // top row
+      var top = document.createElement("div");
+      top.className = "card-top";
+      top.innerHTML =
+        '<span class="icon">'+h.icon+'</span>'+
+        '<span class="name"></span>';
+      top.querySelector(".name").textContent = h.name;
+
+      var s = streakCount(h);
+      var streak = document.createElement("span");
+      streak.className = "streak" + (s===0?" zero":"");
+      streak.innerHTML = '<span class="flame">'+(s>0?"🔥":"·")+'</span>'+s;
+      top.appendChild(streak);
+
+      var editBtn = document.createElement("button");
+      editBtn.className = "edit";
+      editBtn.textContent = "⋯";
+      (function(h){ editBtn.addEventListener("click", function(){ openSheet(h); }); })(h);
+      top.appendChild(editBtn);
+      card.appendChild(top);
+
+      // calendar header + nav
+      var ch = document.createElement("div");
+      ch.className = "cal-head";
+      var prev = document.createElement("button");
+      prev.className = "nav"; prev.textContent = "‹";
+      var title = document.createElement("div");
+      title.className = "cal-title";
+      title.textContent = MONTHS[vw.m] + " " + vw.y;
+      var next = document.createElement("button");
+      next.className = "nav"; next.textContent = "›";
+      // disable next if viewing current month (no future)
+      next.disabled = (vw.y === curY && vw.m === curM);
+      (function(h){
+        prev.addEventListener("click", function(){
+          var v = viewing[h.id]; v.m--; if(v.m<0){v.m=11;v.y--;} render();
+        });
+        next.addEventListener("click", function(){
+          var v = viewing[h.id];
+          if(v.y===curY && v.m===curM) return;
+          v.m++; if(v.m>11){v.m=0;v.y++;} render();
+        });
+      })(h);
+      ch.appendChild(prev); ch.appendChild(title); ch.appendChild(next);
+      card.appendChild(ch);
+
+      // day-of-week header
+      var dow = document.createElement("div");
+      dow.className = "dow";
+      DOW.forEach(function(d){ var sp=document.createElement("span"); sp.textContent=d; dow.appendChild(sp); });
+      card.appendChild(dow);
+
+      // grid
+      var grid = document.createElement("div");
+      grid.className = "grid";
+      var first = new Date(vw.y, vw.m, 1);
+      var startDow = first.getDay();
+      var daysInMonth = new Date(vw.y, vw.m+1, 0).getDate();
+
+      for(var i=0;i<startDow;i++){
+        var blank = document.createElement("div");
+        blank.className = "cell empty";
+        grid.appendChild(blank);
+      }
+      for(var d=1; d<=daysInMonth; d++){
+        var dstr = vw.y+"-"+String(vw.m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+        var cell = document.createElement("div");
+        cell.className = "cell";
+        cell.textContent = d;
+        var isFuture = dstr > t;
+        if(h.done[dstr]) cell.classList.add("done");
+        if(dstr === t) cell.classList.add("today");
+        if(isFuture){ cell.classList.add("future"); }
+        else {
+          cell.classList.add("tappable");
+          (function(h,dstr){ cell.addEventListener("click", function(){ toggle(h,dstr); }); })(h,dstr);
+        }
+        grid.appendChild(cell);
+      }
+      card.appendChild(grid);
+      listEl.appendChild(card);
+    });
+  }
+
+  function toggle(h,dstr){
+    if(h.done[dstr]) delete h.done[dstr]; else h.done[dstr]=true;
+    save(); render();
+  }
+
+  // ---- add/edit sheet ----
+  var backdrop = document.getElementById("backdrop");
+  var iconGrid = document.getElementById("icon-grid");
+  var nameInput = document.getElementById("name-input");
+  var preview = document.getElementById("preview");
+  var sheetTitle = document.getElementById("sheet-title");
+  var deleteBtn = document.getElementById("delete-btn");
+  var editing = null;          // habit being edited, or null for new
+  var chosenIcon = ICONS[0];
+
+  // build icon buttons once
+  ICONS.forEach(function(ic){
+    var b = document.createElement("div");
+    b.className = "ico"; b.textContent = ic;
+    b.addEventListener("click", function(){
+      chosenIcon = ic; preview.textContent = ic;
+      Array.prototype.forEach.call(iconGrid.children,function(c){c.classList.remove("sel");});
+      b.classList.add("sel");
+    });
+    iconGrid.appendChild(b);
+  });
+
+  function highlightIcon(ic){
+    Array.prototype.forEach.call(iconGrid.children,function(c){
+      c.classList.toggle("sel", c.textContent===ic);
+    });
+  }
+
+  function openSheet(habit){
+    editing = habit || null;
+    if(editing){
+      sheetTitle.textContent = "Edit tracker";
+      nameInput.value = editing.name;
+      chosenIcon = editing.icon;
+      deleteBtn.style.display = "";
+    } else {
+      sheetTitle.textContent = "New tracker";
+      nameInput.value = "";
+      chosenIcon = ICONS[0];
+      deleteBtn.style.display = "none";
+    }
+    preview.textContent = chosenIcon;
+    highlightIcon(chosenIcon);
+    backdrop.classList.add("show");
+    setTimeout(function(){ nameInput.focus(); }, 150);
+  }
+  function closeSheet(){ backdrop.classList.remove("show"); editing=null; }
+
+  document.getElementById("save-btn").addEventListener("click", function(){
+    var nm = nameInput.value.trim() || "Untitled";
+    if(editing){ editing.name = nm; editing.icon = chosenIcon; }
+    else {
+      var h = {id:String(Date.now())+Math.random(), name:nm, icon:chosenIcon, done:{}};
+      habits.push(h);
+    }
+    save(); closeSheet(); render();
+  });
+  document.getElementById("cancel-btn").addEventListener("click", closeSheet);
+  deleteBtn.addEventListener("click", function(){
+    if(editing && confirm('Delete "'+editing.name+'"? This removes its history.')){
+      habits = habits.filter(function(x){return x!==editing;});
+      save(); closeSheet(); render();
+    }
+  });
+  backdrop.addEventListener("click", function(ev){ if(ev.target===backdrop) closeSheet(); });
+  nameInput.addEventListener("keydown", function(ev){ if(ev.key==="Enter") document.getElementById("save-btn").click(); });
+
+  document.getElementById("add").addEventListener("click", function(){ openSheet(null); });
+
+  // re-render on day change
+  var lastDay = today();
+  document.addEventListener("visibilitychange", function(){
+    if(!document.hidden && today()!==lastDay){ lastDay=today(); viewing={}; render(); }
+  });
+  setInterval(function(){ if(today()!==lastDay){ lastDay=today(); viewing={}; render(); } }, 60000);
+
+  load();
+  render();
+})();
+</script>
+</body>
+</html>
